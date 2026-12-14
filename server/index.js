@@ -8,7 +8,7 @@ import http from 'http';
 import { Server } from 'socket.io';
 import { hasPermission, isValidPassword, isValidRole, PERMISSIONS } from './auth.js';
 import { createExpiredSessionCookie, createSessionCookie } from './sessionCookie.js';
-import { deleteTenantDatabase, getDefaultTenantDatabaseUrl, getPlatformDatabaseUrl, getTenantDatabaseUrl, getTenantPrisma, migrateTenantDatabase, provisionTenantDatabase, resolveDatabaseUrl } from './tenants.js';
+import { deleteTenantDatabase, getDefaultTenantDatabaseUrl, getPlatformDatabaseUrl, getTenantDatabaseUrl, getTenantPrisma, migrateTenantDatabase, provisionTenantDatabase, pushTenantDatabaseSchema, resolveDatabaseUrl } from './tenants.js';
 
 const platformDatabaseUrl = getPlatformDatabaseUrl();
 const legacyDatabaseUrl = getDefaultTenantDatabaseUrl();
@@ -841,7 +841,11 @@ const server = httpServer.listen(port, async () => {
   console.log(`Server running on http://localhost:${port}`);
   // Ensure db migrations are applied by checking connectivity
   try {
-    await migrateTenantDatabase(legacyDatabaseUrl);
+    if (process.env.NODE_ENV === 'development' && resolveDatabaseUrl(legacyDatabaseUrl).startsWith('file:')) {
+      await pushTenantDatabaseSchema(legacyDatabaseUrl);
+    } else {
+      await migrateTenantDatabase(legacyDatabaseUrl);
+    }
     await migrateTenantDatabase(platformDatabaseUrl);
     await prisma.$connect();
     await legacyPrisma.$connect();

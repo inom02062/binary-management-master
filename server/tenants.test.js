@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { disconnectTenantClients, getDefaultTenantDatabaseUrl, getPlatformDatabaseUrl, getTenantDatabaseUrl, getTenantPrisma, provisionTenantDatabase, resolveDatabaseUrl } from './tenants.js';
+import { disconnectTenantClients, getDefaultTenantDatabaseUrl, getPlatformDatabaseUrl, getTenantDatabaseUrl, getTenantPrisma, provisionTenantDatabase, pushTenantDatabaseSchema, resolveDatabaseUrl } from './tenants.js';
 
 test('PostgreSQL tenant references resolve to isolated schemas without storing connection credentials', () => {
   const previous = {
@@ -56,6 +56,25 @@ test('provisioned tenant databases do not share business data', async () => {
 
     assert.equal(await first.block.count(), 1);
     assert.equal(await second.block.count(), 0);
+  } finally {
+    await disconnectTenantClients();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('SQLite schema push can reuse an existing database without a migration baseline', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'blm-sqlite-push-'));
+  try {
+    const databaseUrl = `file:${path.join(root, 'dev.db')}`;
+    await pushTenantDatabaseSchema(databaseUrl);
+
+    const prisma = getTenantPrisma(databaseUrl);
+    await prisma.block.create({
+      data: { name: 'Existing block', x: 0, y: 0, width: 100, height: 100, floorsCount: 1, aptsPerFloor: 1, color: '#123456' },
+    });
+
+    await pushTenantDatabaseSchema(databaseUrl);
+    assert.equal(await prisma.block.count(), 1);
   } finally {
     await disconnectTenantClients();
     await rm(root, { recursive: true, force: true });

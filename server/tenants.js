@@ -106,6 +106,18 @@ export async function migrateTenantDatabase(databaseUrl) {
   });
 }
 
+export async function pushTenantDatabaseSchema(databaseUrl) {
+  const resolvedUrl = resolveDatabaseUrl(databaseUrl);
+  if (!resolvedUrl.startsWith('file:')) throw new Error('sqlite_database_url_required');
+
+  const prismaCli = path.resolve(process.cwd(), 'node_modules/prisma/build/index.js');
+  await execFileAsync(process.execPath, [prismaCli, 'db', 'push', '--schema', 'prisma/schema.prisma'], {
+    env: { ...process.env, DATABASE_URL: resolvedUrl },
+    timeout: 120_000,
+    maxBuffer: 1024 * 1024,
+  });
+}
+
 export function getTenantPrisma(databaseUrl) {
   const resolvedUrl = resolveDatabaseUrl(databaseUrl);
   let client = tenantClients.get(resolvedUrl);

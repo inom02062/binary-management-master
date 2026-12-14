@@ -41,7 +41,14 @@ Data reads can use the local cache while the backend is offline, but login and a
 
 The backend can use Supabase PostgreSQL while local development continues to use SQLite. Set `DB_PROVIDER=postgresql` and configure the Supabase PostgreSQL connection URL as a server-side `DATABASE_URL` on the backend host. `PLATFORM_DATABASE_URL` may use the same connection URL; the server assigns it to the `platform` schema, uses the `main` schema for the initial company, and creates a separate schema for each new company.
 
-Run the Express/Socket.IO backend on a persistent Node.js host such as Railway or Render. Configure `ALLOWED_ORIGINS` with the exact Vercel site origin and set `BOOTSTRAP_ADMIN_USERNAME` and `BOOTSTRAP_ADMIN_PASSWORD` in the backend host before its first start. The Vercel deployment proxies `/api` and `/socket.io` to the Railway backend so browser requests and session cookies stay on the Vercel origin. Production uses the current site origin automatically; `VITE_API_URL` is only used for local development.
+#### Deploy with Render and Vercel
+
+1. Push this repository to GitHub and import it into Render as a Blueprint. Render reads `render.yaml` and creates the Express/Socket.IO backend using `server.Dockerfile`.
+2. Create a Supabase project and copy its PostgreSQL connection URL. In the Render service's environment variables, set `DATABASE_URL` to that URL, `ALLOWED_ORIGINS` to the exact Vercel production origin (for example, `https://your-site.vercel.app`), and choose `BOOTSTRAP_ADMIN_USERNAME` and `BOOTSTRAP_ADMIN_PASSWORD` for the first super-admin. Enter secrets only in Render's environment settings.
+3. Deploy the Render service. The Vercel rewrites in `vercel.json` point `/api` and `/socket.io` to `https://binary-management-master-api.onrender.com`, keeping browser requests and session cookies on the Vercel origin. If Render assigns a different service URL, update both rewrite destinations to that URL, then redeploy Vercel.
+4. Import the same GitHub repository into Vercel and deploy the frontend. Production uses the Vercel origin for API requests; `VITE_API_URL` is only used for local development.
+
+The Render Blueprint requests the PostgreSQL URL and bootstrap credentials as unsynced environment variables, and preconfigures the current Vercel origin. `PLATFORM_DATABASE_URL` is optional and defaults to `DATABASE_URL`; the server selects the `platform` schema itself. Render's free web service may sleep when idle, so the first request after inactivity can take longer. Use an always-on Render plan if that is not acceptable.
 
 Keep the Supabase connection URL and bootstrap credentials only in the backend host's secret environment variables. Never use the database URL as `VITE_API_URL` or expose it to the browser. A new PostgreSQL database starts empty; local SQLite users, companies and business data are not copied automatically.
 
@@ -54,7 +61,7 @@ The server enforces tenant-scoped roles on every API request:
 - `ADMIN`: view and manage only their company's buildings, apartments and payments; export their company's data.
 - `VIEWER`: read-only access.
 
-The super-admin panel is available at `http://<host>/control`; client accounts use the regular web app at `/`. Each company has a separate SQLite data file under `TENANT_DATA_DIR`; its login is linked to exactly one company. User credentials, sessions and the company registry are kept separately in `PLATFORM_DATABASE_URL`. Client usernames are unique across the platform. Disabling a company revokes its sessions without deleting its data.
+The super-admin panel is available at `http://<host>/control`; client accounts use the regular web app at `/`. Each company has a separate SQLite data file under `TENANT_DATA_DIR` in SQLite mode, or a separate PostgreSQL schema in PostgreSQL mode; its login is linked to exactly one company. User credentials, sessions and the company registry are kept separately in the platform database. Client usernames are unique across the platform. Disabling a company revokes its sessions without deleting its data.
 
 The login page includes a six-step interactive company guide in Uzbek, Russian, and English. Open it with the black animated balls or the guide button below the login form.
 
