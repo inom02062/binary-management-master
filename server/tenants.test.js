@@ -5,24 +5,46 @@ import os from 'os';
 import path from 'path';
 import { disconnectTenantClients, getDefaultTenantDatabaseUrl, getPlatformDatabaseUrl, getTenantDatabaseUrl, getTenantPrisma, provisionTenantDatabase, pushTenantDatabaseSchema, resolveDatabaseUrl } from './tenants.js';
 
-test('PostgreSQL tenant references resolve to isolated schemas without storing connection credentials', () => {
+test('configured database URLs must use SQLite files', () => {
   const previous = {
-    DB_PROVIDER: process.env.DB_PROVIDER,
     DATABASE_URL: process.env.DATABASE_URL,
     PLATFORM_DATABASE_URL: process.env.PLATFORM_DATABASE_URL,
   };
-  process.env.DB_PROVIDER = 'postgresql';
-  process.env.DATABASE_URL = 'postgresql://db.example/app?sslmode=require';
-  process.env.PLATFORM_DATABASE_URL = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'https://db.example/app';
+  process.env.PLATFORM_DATABASE_URL = 'https://db.example/platform';
 
   try {
-    const tenantId = 'c0a80123-4567-489a-bcde-123456789012';
-    const tenantReference = getTenantDatabaseUrl(tenantId);
-    assert.equal(tenantReference, 'postgres-schema:tenant_c0a80123_4567_489a_bcde_123456789012');
-    assert.equal(new URL(resolveDatabaseUrl(tenantReference)).searchParams.get('schema'), 'tenant_c0a80123_4567_489a_bcde_123456789012');
-    assert.equal(getDefaultTenantDatabaseUrl(), 'postgres-schema:main');
-    assert.equal(new URL(getPlatformDatabaseUrl()).searchParams.get('schema'), 'platform');
-    assert.equal(tenantReference.includes('@'), false);
+    assert.throws(() => getDefaultTenantDatabaseUrl(), /sqlite_database_url_required/);
+    assert.throws(() => getPlatformDatabaseUrl(), /sqlite_database_url_required/);
+    assert.throws(() => getTenantPrisma('https://db.example/tenant'), /sqlite_database_url_required/);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test('npm and Compose SQLite URLs map to the same runtime database directory', () => {
+  const previous = {
+    BLM_DATA_DIR: process.env.BLM_DATA_DIR,
+    DATABASE_URL: process.env.DATABASE_URL,
+    PLATFORM_DATABASE_URL: process.env.PLATFORM_DATABASE_URL,
+    TENANT_DATA_DIR: process.env.TENANT_DATA_DIR,
+  };
+  process.env.BLM_DATA_DIR = '/srv/app/runtime-data';
+  process.env.DATABASE_URL = 'file:/data/dev.db';
+  process.env.PLATFORM_DATABASE_URL = 'file:/data/platform.db';
+  process.env.TENANT_DATA_DIR = '/data/tenants';
+
+  try {
+    assert.equal(resolveDatabaseUrl(getDefaultTenantDatabaseUrl()), 'file:/srv/app/runtime-data/dev.db');
+    assert.equal(resolveDatabaseUrl(getPlatformDatabaseUrl()), 'file:/srv/app/runtime-data/platform.db');
+    assert.equal(
+      resolveDatabaseUrl(getTenantDatabaseUrl('c0a80123-4567-489a-bcde-123456789012')),
+      'file:/srv/app/runtime-data/tenants/c0a80123-4567-489a-bcde-123456789012.db'
+    );
+    assert.throws(() => resolveDatabaseUrl('file:/data/../outside.db'), /sqlite_database_path_outside_data_dir/);
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];

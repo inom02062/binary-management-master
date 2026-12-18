@@ -4,9 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "dev": "node run.js dev",
+    "server": "node run.js server",
     "build": "vite build",
     "test": "node --test server/*.test.js",
-    "postinstall": "node scripts/generate-prisma-clients.js"
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/client": "^5.12.0",

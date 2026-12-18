@@ -7,9 +7,10 @@ services:
       dockerfile: server.Dockerfile
     volumes:
       - ./:/app
-      - blm_data:/data
+      - ./runtime-data:/data
       - blm_server_pnpm_modules:/app/node_modules
     environment:
+      - BLM_DATA_DIR=/data
       - DATABASE_URL=file:/data/dev.db
       - PLATFORM_DATABASE_URL=file:/data/platform.db
       - TENANT_DATA_DIR=/data/tenants
@@ -45,7 +46,5 @@ services:
     command: [ "./node_modules/.bin/vite", "--host", "0.0.0.0", "--port", "3001" ]
 
 volumes:
-  blm_data:
-    name: blm_data
   blm_server_pnpm_modules:
   blm_frontend_pnpm_modules:

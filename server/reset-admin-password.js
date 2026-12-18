@@ -1,10 +1,10 @@
-import { PrismaClient } from './prisma-client.js';
+import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import { isValidPassword } from './auth.js';
-import { getPlatformDatabaseUrl } from './tenants.js';
+import { getPlatformDatabaseUrl, resolveDatabaseUrl } from './tenants.js';
 
-const prisma = new PrismaClient({ datasources: { db: { url: getPlatformDatabaseUrl() } } });
+const prisma = new PrismaClient({ datasources: { db: { url: resolveDatabaseUrl(getPlatformDatabaseUrl()) } } });
 
 try {
   const username = process.env.RESET_ADMIN_USERNAME?.trim();

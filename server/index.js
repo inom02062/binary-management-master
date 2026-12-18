@@ -1,4 +1,4 @@
-import { PrismaClient } from './prisma-client.js';
+import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import cors from 'cors';
 import { createHash, randomBytes, randomUUID } from 'crypto';
@@ -12,8 +12,8 @@ import { deleteTenantDatabase, getDefaultTenantDatabaseUrl, getPlatformDatabaseU
 
 const platformDatabaseUrl = getPlatformDatabaseUrl();
 const legacyDatabaseUrl = getDefaultTenantDatabaseUrl();
-if (resolveDatabaseUrl(platformDatabaseUrl) === resolveDatabaseUrl(legacyDatabaseUrl)) throw new Error('platform_database_must_be_separate');
-const platformPrisma = new PrismaClient({ datasources: { db: { url: platformDatabaseUrl } } });
+if (platformDatabaseUrl === legacyDatabaseUrl) throw new Error('platform_database_must_be_separate');
+const platformPrisma = new PrismaClient({ datasources: { db: { url: resolveDatabaseUrl(platformDatabaseUrl) } } });
 const legacyPrisma = new PrismaClient({ datasources: { db: { url: resolveDatabaseUrl(legacyDatabaseUrl) } } });
 const tenantContext = new AsyncLocalStorage();
 const prisma = new Proxy(platformPrisma, {
@@ -841,10 +841,10 @@ const server = httpServer.listen(port, async () => {
   console.log(`Server running on http://localhost:${port}`);
   // Ensure db migrations are applied by checking connectivity
   try {
-    if (process.env.NODE_ENV === 'development' && resolveDatabaseUrl(legacyDatabaseUrl).startsWith('file:')) {
-      await pushTenantDatabaseSchema(legacyDatabaseUrl);
-    } else {
+    if (process.env.NODE_ENV === 'production') {
       await migrateTenantDatabase(legacyDatabaseUrl);
+    } else {
+      await pushTenantDatabaseSchema(legacyDatabaseUrl);
     }
     await migrateTenantDatabase(platformDatabaseUrl);
     await prisma.$connect();

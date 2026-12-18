@@ -17,6 +17,7 @@ dist-ssr
 !.env.example
 
 # Local databases and SQLite sidecar files
+/runtime-data/
 *.db
 *.db-journal
 *.db-wal
